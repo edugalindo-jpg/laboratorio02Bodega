@@ -1,7 +1,40 @@
 from django.shortcuts import render, redirect
 
+from rest_framework import viewsets
+
 from . import models
 from .forms import ProductoForm
+from .models import Category, Product
+from .serializers import CategorySerializer, ProductSerializer
+
+
+class CategoryViewSet(viewsets.ModelViewSet):
+    """
+    API REST del catalogo: CRUD completo de categorias.
+
+    Base URL: /api/categories/
+    """
+
+    queryset = Category.objects.all()
+    serializer_class = CategorySerializer
+
+
+class ProductViewSet(viewsets.ModelViewSet):
+    """
+    API REST del catalogo: CRUD completo de productos con la categoria
+    anidada en una sola respuesta y filtro por ?category=<id>.
+    """
+
+    serializer_class = ProductSerializer
+    queryset = Product.objects.all().select_related("category")
+
+    def get_queryset(self):
+        queryset = Product.objects.all().select_related("category")
+        category_id = self.request.query_params.get("category")
+        if category_id:
+            queryset = queryset.filter(category_id=category_id)
+        return queryset
+
 
 
 def lista_productos(request):

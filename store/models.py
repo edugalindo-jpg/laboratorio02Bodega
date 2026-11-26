@@ -1,16 +1,40 @@
 """
 Modelo de datos de la app 'store'.
 
-Esta aplicación NO usa base de datos ni migraciones (requisito del laboratorio).
-Los "registros" viven en memoria, como una lista de diccionarios, y se
-pierden cada vez que se reinicia el servidor de desarrollo. Esto es
-intencional: el objetivo es practicar el flujo MVT y el manejo de Forms,
-no la persistencia con Django ORM.
+La app expone la API REST del catalogo con los modelos Category y Product
+(ver store/serializers.py y store/views.py). Ademas mantiene los datos de
+demostracion de la semana 12 en una lista en memoria para las vistas que
+usan render de templates.
 """
 
-# Entidad principal: Producto
-# Campos definidos según los requisitos capturados en el Ejercicio 2
-# (RF01-RF06): nombre, precio y cantidad disponible.
+from django.db import models
+
+
+class Category(models.Model):
+    """Categoria del catalogo (1:N con Product)."""
+
+    name = models.CharField(max_length=100)
+    description = models.TextField(blank=True)
+
+    def __str__(self):
+        return self.name
+
+
+class Product(models.Model):
+    """Producto del catalogo (N:1 con Category)."""
+
+    name = models.CharField(max_length=200)
+    description = models.TextField(blank=True)
+    price = models.DecimalField(max_digits=8, decimal_places=2)
+    stock = models.PositiveIntegerField(default=0)
+    image = models.ImageField(upload_to="products/", blank=True, null=True)
+    category = models.ForeignKey(Category, on_delete=models.CASCADE, related_name="products")
+
+    def __str__(self):
+        return self.name
+
+
+# Datos de demostracion (semana 12): registros en memoria, no en base de datos.
 productos = [
     {"id": 1, "nombre": "Arroz extra 1kg", "precio": 4.50, "cantidad": 30},
     {"id": 2, "nombre": "Aceite vegetal 1L", "precio": 8.90, "cantidad": 15},
@@ -21,7 +45,7 @@ productos = [
 
 
 def siguiente_id():
-    """Calcula el próximo id disponible a partir de la lista en memoria."""
+    """Calcula el proximo id disponible a partir de la lista en memoria."""
     if not productos:
         return 1
     return max(p["id"] for p in productos) + 1
