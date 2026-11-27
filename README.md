@@ -1,62 +1,145 @@
-# Tienda de Barrio — Control de Productos (App `store`)
+# Laboratorio 13 - Estructura de una aplicación de comercio electrónico
 
-## Problemática
+## 1. Descripción breve del proyecto y reparto servidor/cliente
 
-En muchas tiendas pequeñas, el control de productos se realiza manualmente,
-lo que puede generar confusiones al saber qué productos están disponibles.
-Esta aplicación permite registrar y visualizar los productos de la tienda
-de manera sencilla. Está pensada para el encargado o dueño de la tienda,
-que necesita mantener un listado actualizado de sus productos.
+Este laboratorio convierte la aplicación de la tienda del semestre anterior en una
+**API REST** con Django + Django REST Framework, y un **cliente web** en React + Vite que
+consume dicha API.
 
-## Requisitos funcionales
+- **Backend (servidor):** Django expone la API REST del catálogo en `/api/`. Los datos se
+  persisten con base de datos (SQLite en desarrollo) mediante los modelos `Category` y
+  `Product`.
+- **Frontend (cliente):** React en la carpeta `client/` consume la API **únicamente** a
+  través de la capa de servicios (`client/src/services/`). Ningún componente escribe URLs ni
+  llama a Axios directamente.
 
-- RF01: El sistema debe permitir registrar un nuevo producto.
-- RF02: El sistema debe permitir visualizar el listado de productos disponibles.
-- RF03: El sistema debe permitir ingresar el nombre del producto.
-- RF04: El sistema debe permitir ingresar el precio del producto.
-- RF05: El sistema debe permitir ingresar la cantidad disponible del producto.
-- RF06: El sistema debe validar que los datos ingresados en el formulario sean correctos.
+## 2. Estructura de carpetas
 
-## App creada
+```text
+proyecto/
+├── manage.py
+├── requirements.txt
+├── config/            # Configuracion del proyecto Django (settings, urls, asgi, wsgi)
+├── core/              # App base: templates/base.html, home
+├── store/             # App del catalogo
+│   ├── admin.py
+│   ├── migrations/
+│   ├── management/commands/seed_catalog.py
+│   ├── models.py
+│   ├── serializers.py
+│   ├── urls.py
+│   ├── views.py
+│   └── templates/
+└── client/            # Cliente React (Vite)
+    ├── .env.example
+    ├── index.html
+    ├── package.json
+    └── src/
+        ├── App.jsx
+        ├── main.jsx
+        ├── services/
+        │   ├── apiClient.js
+        │   ├── categoryService.js
+        │   └── productService.js
+        ├── pages/
+        │   ├── CatalogPage/
+        │   └── ProductFormPage/
+        └── components/
+            ├── CategoryFilter/
+            ├── ErrorMessage/
+            ├── Loading/
+            └── ProductCard/
+```
 
-Se creó la app `store` dentro del proyecto `config`, registrada en
-`INSTALLED_APPS` junto a `core`. No usa base de datos ni migraciones:
-los productos se definen como una lista de diccionarios en `store/models.py`
-y las vistas leen y agregan datos directamente sobre esa lista en memoria.
+## 3. Como levantarlo en Windows (paso a paso)
 
-> Importante: como no hay base de datos, los productos agregados desde el
-> formulario se pierden cada vez que se reinicia el servidor de desarrollo.
-> Esto es un comportamiento esperado para este laboratorio.
-
-## Rutas
-
-| Ruta            | Vista              | Descripción                          |
-|-----------------|--------------------|---------------------------------------|
-| `/store/`       | `lista_productos`  | Listado de productos (RF02)          |
-| `/store/nuevo/` | `crear_producto`   | Formulario de alta de producto (RF01, RF03-RF06) |
-
-## Cómo ejecutar
+### Backend (puerto 8000)
 
 ```bash
+cd C:\ruta\del\proyecto
 python -m venv venv
-source venv/bin/activate        # En Windows: venv\Scripts\activate
+venv\Scripts\activate
 pip install -r requirements.txt
+python manage.py makemigrations store
+python manage.py migrate
+python manage.py seed_catalog
+python manage.py createsuperuser
 python manage.py runserver
 ```
 
-Luego abrir `http://127.0.0.1:8000/store/` en el navegador.
+- `python manage.py seed_catalog` crea 3 categorias y 8 productos con imagenes locales.
+- `python manage.py createsuperuser` crea el superusuario de desarrollo.
+- La API queda en `http://127.0.0.1:8000/api/`.
 
-## Estructura relevante
+### Frontend (puerto 5173)
 
+```bash
+cd client
+npm install
+copy .env.example .env
+npm run dev
 ```
-config/          # Project (settings, urls raíz)
-core/            # App base con templates/base.html
-store/           # Nueva app del laboratorio
-  models.py      # Lista de productos en memoria
-  forms.py       # ProductoForm (forms.Form)
-  views.py       # lista_productos, crear_producto
-  urls.py        # rutas de la app
-  templates/store/
-    lista_productos.html
-    crear_producto.html
+
+- El cliente consume `VITE_API_URL` (por defecto `http://127.0.0.1:8000/api`).
+- Catalogo: `http://localhost:5173/`
+- Alta de producto: `http://localhost:5173/products/new`
+- Edicion de producto: `http://localhost:5173/products/:id/edit`
+
+## 4. Tabla de la API
+
+| Metodo | Ruta | Descripcion | Ejemplo de respuesta |
+|---|---|---|---|
+| GET | `/api/categories/` | Lista categorias | `[{"id":1,"name":"Electronics","description":"..."}]` |
+| GET | `/api/categories/{id}/` | Detalle categoria | `{"id":1,"name":"Electronics","description":"..."}` |
+| POST | `/api/categories/` | Crear categoria | `201 Created` |
+| PUT | `/api/categories/{id}/` | Modificar categoria | `200 OK` |
+| DELETE | `/api/categories/{id}/` | Eliminar categoria | `204 No Content` |
+| GET | `/api/products/` | Lista productos (filtro `?category=<id>`) | `[{"id":1,"name":"...","category":{"id":1,"name":"...","description":"..."}}]` |
+| GET | `/api/products/{id}/` | Detalle producto | `{"id":1,"name":"...","category":{"id":1,"name":"...","description":"..."}}` |
+| POST | `/api/products/` | Crear producto | `201 Created` |
+| PUT | `/api/products/{id}/` | Modificar producto | `200 OK` |
+| DELETE | `/api/products/{id}/` | Eliminar producto | `204 No Content` |
+
+## 5. Diagrama del catalogo
+
+```mermaid
+erDiagram
+    CATEGORY ||--o{ PRODUCT : "1:N"
+    CATEGORY {
+        int id PK
+        string name
+        string description
+    }
+    PRODUCT {
+        int id PK
+        string name
+        string description
+        decimal price
+        int stock
+        string image
+        int category_id FK
+    }
+```
+
+## 6. Observaciones
+
+- Se decidió anidar la categoria dentro del producto (`category` como serializer anidado)
+  para que el listado de productos traiga la categoria en **una sola peticion**, evitando un
+  segundo `GET /api/products/{id}/` solo por el nombre de la categoria.
+- Se decidió centralizar el consumo de la API en una **capa de servicios** (`apiClient.js`,
+  `productService.js`, `categoryService.js`), de modo que ningun componente importe Axios ni
+  escriba URLs.
+
+## 7. Reparto del trabajo del equipo
+
+| Integrante | Tarea |
+|---|---|
+| Edu Galindo | Backend (API REST) y cliente (React) |
+
+## 8. Commit y push
+
+```bash
+git add -A
+git commit -m "Laboratorio 13: API REST del catalogo con serializadores anidados y CRUD completo"
+git push origin main
 ```
